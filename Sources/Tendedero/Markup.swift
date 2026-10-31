@@ -12,16 +12,93 @@ final class Markup: NSObject, NSSharingServiceDelegate {
     var onSaved: (URL) -> Void = { _ in }
 
     private var editing: URL?
+    private var service: NSSharingService?
+    private var sourceWindow: NSWindow?
+    private var editorWindow: NSWindow?
+    private var remoteWindow: NSWindow?
+    private var sourceFrame = NSRect.zero
+    private var targetArea = NSRect.zero
+    private var presentationTimer: Timer?
+    private var presentationTimeout: DispatchWorkItem?
+    private var onPresented: (() -> Void)?
     private static let serviceName = NSSharingService.Name("com.apple.MarkupUI.Markup")
 
-    func edit(_ url: URL) {
+    func edit(_ url: URL, on screen: NSScreen? = nil, sourceFrame: NSRect? = nil,
+              onPresented: @escaping () -> Void = {}) {
+        guard editing == nil else {
+            NSApp.activate(ignoringOtherApps: true)
+            editorWindow?.makeKeyAndOrderFront(nil)
+            onPresented()
+            return
+        }
         guard let service = NSSharingService(named: Markup.serviceName),
-              service.canPerform(withItems: [url]) else {
+              service.canPerform(withItems: [url]),
+              let screen = screen ?? LinePanel.screenUnderPointer() else {
             // Without the extension, Preview is the closest thing.
             NSWorkspace.shared.open(url)
+            onPresented()
             return
         }
         editing = url
+        self.service = service
+        self.onPresented = onPresented
+        targetArea = screen.visibleFrame
+        let size = NSSize(width: min(900, targetArea.width * 0.74),
+                          height: min(650, targetArea.height * 0.78))
+        self.sourceFrame = sourceFrame ?? NSRect(
+            x: targetArea.midX - size.width / 2, y: targetArea.midY - size.height / 2,
+            width: size.width, height: size.height)
+        // Markup initially attaches its editor and dimming layers to this host.
+        // Once ready, its content moves into a regular, draggable AppKit window.
+        let host = NSWindow(contentRect: self.sourceFrame, styleMask: .borderless,
+                            backing: .buffered, defer: false)
+        host.isOpaque = false
+        host.backgroundColor = .clear
+        host.hasShadow = false
+        host.ignoresMouseEvents = true
+        host.isReleasedWhenClosed = false
+        host.level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 2)
+        host.contentView = NSView(frame: NSRect(origin: .zero, size: self.sourceFrame.size))
+        sourceWindow = host
+        host.orderFrontRegardless()
+        // The extension can be visible before it gets keyboard focus. Wait for
+        // its actual window, rather than making the handoff depend on activation.
+        let timer = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, let host = self.sourceWindow,
+                      let remote = host.childWindows?.first(where: { $0.isVisible && $0.canBecomeKey }),
+                      let content = remote.contentView else { return }
+                self.remoteWindow = remote
+                host.removeChildWindow(remote)
+                remote.contentView = nil
+                let editor = NSWindow(contentRect: NSRect(origin: .zero, size: content.bounds.size),
+                                      styleMask: .titled, backing: .buffered, defer: false)
+                editor.title = L("Markup")
+                editor.isReleasedWhenClosed = false
+                editor.level = host.level
+                editor.contentView = content
+                self.editorWindow = editor
+                // These layers shade the source document during modal editing.
+                // Our source is empty; leaving them up creates a floating dark slab.
+                host.childWindows?.forEach { $0.orderOut(nil) }
+                remote.orderOut(nil)
+                host.orderOut(nil)
+                // A native title bar supplies a drag region without taking
+                // mouse drags away from the extension's annotation canvas.
+                editor.isMovable = true
+                editor.isMovableByWindowBackground = false
+                editor.setFrameOrigin(NSPoint(x: self.targetArea.midX - editor.frame.width / 2,
+                                              y: self.targetArea.midY - editor.frame.height / 2))
+                editor.makeKeyAndOrderFront(nil)
+                self.finishPresentation()
+            }
+        }
+        presentationTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
+        // A service that fails to present must never leave the held photo stuck.
+        let timeout = DispatchWorkItem { [weak self] in self?.finishEditing() }
+        presentationTimeout = timeout
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10, execute: timeout)
         service.delegate = self
         NSApp.activate(ignoringOtherApps: true)
         service.perform(withItems: [url])
@@ -29,15 +106,54 @@ final class Markup: NSObject, NSSharingServiceDelegate {
 
     // MARK: NSSharingServiceDelegate
 
+    func sharingService(_ sharingService: NSSharingService, sourceWindowForShareItems items: [Any],
+                        sharingContentScope: UnsafeMutablePointer<NSSharingService.SharingContentScope>) -> NSWindow? {
+        sourceWindow
+    }
+
+    func sharingService(_ sharingService: NSSharingService, sourceFrameOnScreenForShareItem item: Any) -> NSRect {
+        sourceFrame
+    }
+
     /// Done was pressed. The extension hands back the edited image and the
     /// host app is the one that writes it over the original file.
     nonisolated func sharingService(_ sharingService: NSSharingService, didShareItems items: [Any]) {
-        MainActor.assumeIsolated { self.save(items) }
+        MainActor.assumeIsolated {
+            self.save(items)
+            self.finishEditing()
+        }
     }
 
     nonisolated func sharingService(_ sharingService: NSSharingService,
                                     didFailToShareItems items: [Any], error: Error) {
         log.notice("Markup ended without saving: \(error.localizedDescription, privacy: .public)")
+        MainActor.assumeIsolated { self.finishEditing() }
+    }
+
+    private func finishPresentation() {
+        presentationTimer?.invalidate()
+        presentationTimer = nil
+        presentationTimeout?.cancel()
+        presentationTimeout = nil
+        let completion = onPresented
+        onPresented = nil
+        completion?()
+    }
+
+    private func finishEditing() {
+        finishPresentation()
+        let host = sourceWindow
+        let editor = editorWindow
+        let remote = remoteWindow
+        sourceWindow = nil
+        editorWindow = nil
+        remoteWindow = nil
+        service?.delegate = nil
+        service = nil
+        editing = nil
+        editor?.orderOut(nil)
+        remote?.orderOut(nil)
+        host?.orderOut(nil)
     }
 
     // MARK: Writing back
