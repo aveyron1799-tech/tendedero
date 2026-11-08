@@ -129,9 +129,12 @@ final class MenuBarSpace {
 
         let unit = sweptUnit ?? Self.fallbackClearanceUnit
         let clearance = Self.edgeInset + CGFloat(Self.clearanceSteps) * unit
+        // Clearance can eat more than the whole gap, so measure before making
+        // a range: one whose ends cross stops the app.
         return zip(merged, merged.dropFirst()).compactMap { before, after in
-            let gap = (before.upperBound + clearance) ... (after.lowerBound - clearance)
-            return gap.upperBound - gap.lowerBound >= Self.minimumGap ? gap : nil
+            let start = before.upperBound + clearance
+            let end = after.lowerBound - clearance
+            return end - start >= Self.minimumGap ? start ... end : nil
         }
     }
 
