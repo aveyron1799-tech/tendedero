@@ -62,6 +62,7 @@
 "Quick Look" = "Quick Look";
 "Markup" = "Markup";
 "Show in Finder" = "Show in Finder";
+"Share…" = "Share…";
 "Save to Desktop" = "Save to Desktop";
 "Discard" = "Discard";
 "Take down" = "Take down";
@@ -74,3 +75,11 @@
 
 /* PeggedView */
 "Copied" = "Copied";
+
+/* Pinning and holding photos */
+"Pin" = "Pin";
+"Unpin" = "Unpin";
+"Hold" = "Hold";
+"Hang back" = "Hang back";
+"Hang everything back" = "Hang everything back";
+"Actual Size" = "Actual Size";

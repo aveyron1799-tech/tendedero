@@ -60,6 +60,7 @@
 "Quick Look" = "Hızlı Bakış";
 "Markup" = "İşaretle";
 "Show in Finder" = "Finder'da göster";
+"Share…" = "Paylaş…";
 "Save to Desktop" = "Masaüstüne kaydet";
 "Discard" = "Sil";
 "Take down" = "İndir";
@@ -72,3 +73,11 @@
 
 /* PeggedView */
 "Copied" = "Kopyalandı";
+
+/* Pinning and holding photos */
+"Pin" = "Sabitle";
+"Unpin" = "Sabitlemeyi kaldır";
+"Hold" = "Elinde tut";
+"Hang back" = "İpe geri koy";
+"Hang everything back" = "Hepsini ipe geri koy";
+"Actual Size" = "Gerçek boyut";

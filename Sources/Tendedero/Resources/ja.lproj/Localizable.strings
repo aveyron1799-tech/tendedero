@@ -60,6 +60,7 @@
 "Quick Look" = "クイックルック";
 "Markup" = "マークアップ";
 "Show in Finder" = "Finderで表示";
+"Share…" = "共有…";
 "Save to Desktop" = "デスクトップに保存";
 "Discard" = "破棄";
 "Take down" = "外す";
@@ -72,3 +73,11 @@
 
 /* PeggedView */
 "Copied" = "コピーしました";
+
+/* Pinning and holding photos */
+"Pin" = "ピン留め";
+"Unpin" = "ピン留めを外す";
+"Hold" = "手に取る";
+"Hang back" = "ロープに戻す";
+"Hang everything back" = "すべてロープに戻す";
+"Actual Size" = "実際のサイズ";

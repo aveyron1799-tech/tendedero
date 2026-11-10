@@ -60,6 +60,7 @@
 "Quick Look" = "Visualização Rápida";
 "Markup" = "Marcação";
 "Show in Finder" = "Mostrar no Finder";
+"Share…" = "Compartilhar…";
 "Save to Desktop" = "Salvar na Mesa";
 "Discard" = "Descartar";
 "Take down" = "Recolher";
@@ -72,3 +73,11 @@
 
 /* PeggedView */
 "Copied" = "Copiado";
+
+/* Pinning and holding photos */
+"Pin" = "Fixar";
+"Unpin" = "Desafixar";
+"Hold" = "Segurar";
+"Hang back" = "Devolver ao varal";
+"Hang everything back" = "Devolver tudo ao varal";
+"Actual Size" = "Tamanho real";

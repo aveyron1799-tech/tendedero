@@ -62,6 +62,7 @@
 "Quick Look" = "क्विक लुक";
 "Markup" = "मार्कअप";
 "Show in Finder" = "Finder में दिखाएँ";
+"Share…" = "शेयर करें…";
 "Save to Desktop" = "डेस्कटॉप पर सेव करें";
 "Discard" = "हटाएँ";
 "Take down" = "उतारें";
@@ -74,3 +75,11 @@
 
 /* PeggedView */
 "Copied" = "कॉपी हो गया";
+
+/* Pinning and holding photos */
+"Pin" = "पिन करें";
+"Unpin" = "पिन हटाएँ";
+"Hold" = "हाथ में लें";
+"Hang back" = "रस्सी पर लौटाएँ";
+"Hang everything back" = "सब रस्सी पर लौटाएँ";
+"Actual Size" = "असली आकार";
