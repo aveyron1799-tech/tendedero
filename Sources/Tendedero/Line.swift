@@ -434,10 +434,14 @@ final class Line: ObservableObject {
 
     /// Every so often a little wind moves the line. It is the detail that
     /// makes it feel like an object and not a widget.
+    ///
+    /// Only while the line is down. Tucked away, a gust would set every card
+    /// swinging on a loose spring for seconds at a time, redrawn every frame
+    /// in a window nobody can see.
     private func scheduleGust() {
         DispatchQueue.main.asyncAfter(deadline: .now() + .random(in: 7...16)) { [weak self] in
             guard let self else { return }
-            if !self.items.isEmpty && self.draggingID == nil { self.gust += 1 }
+            if self.revealed && !self.items.isEmpty && self.draggingID == nil { self.gust += 1 }
             self.scheduleGust()
         }
     }
