@@ -96,13 +96,19 @@ PLIST
 
 # Sign with a Developer ID when one is in the keychain (or SIGN_IDENTITY is
 # set), with the hardened runtime and a secure timestamp that notarization
-# requires. Without one, sign ad hoc so the app still runs locally.
+# requires. Without one, fall back to an Apple Development certificate: it
+# keeps the app's identity the same from build to build, so macOS does not
+# drop the Accessibility grant on every update. With neither, sign ad hoc so
+# the app still runs locally.
 IDENTITY="${SIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/Developer ID Application/{print $2; exit}')}"
 if [ -n "$IDENTITY" ]; then
   codesign --force --options runtime --timestamp --sign "$IDENTITY" "$APP"
   echo "Signed with $IDENTITY"
+elif DEV_IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | awk '/Apple Development/{print $2; exit}')" && [ -n "$DEV_IDENTITY" ]; then
+  codesign --force --sign "$DEV_IDENTITY" "$APP"
+  echo "Signed with an Apple Development certificate"
 else
   codesign --force --deep --sign - "$APP" >/dev/null
-  echo "Signed ad hoc (no Developer ID found)"
+  echo "Signed ad hoc (no signing certificate found)"
 fi
 echo "Built $APP"
