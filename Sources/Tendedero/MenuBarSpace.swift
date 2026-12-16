@@ -154,9 +154,8 @@ final class MenuBarSpace {
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 self.sweepInFlight = false
-                guard let reading,
-                      let host = NSScreen.screens.first(where: { $0.frame.minX <= reading.leftmost && reading.leftmost < $0.frame.maxX }) else { return }
-                self.sweptClusterFromRight = host.frame.maxX - reading.leftmost
+                guard let reading, let host = Self.display(holding: reading.leftmost) else { return }
+                self.sweptClusterFromRight = host.maxX - reading.leftmost.minX
                 if let unit = reading.unit, unit > 0 { self.sweptUnit = unit }
             }
         }
@@ -165,8 +164,8 @@ final class MenuBarSpace {
     /// The leftmost status item across every running app that owns one, in
     /// global points, and the span from it to the third one — two icons and
     /// the spaces between — or nil when none can be read.
-    private nonisolated static func statusItemReading(pids: [pid_t]) -> (leftmost: CGFloat, unit: CGFloat?)? {
-        var lefts: [CGFloat] = []
+    private nonisolated static func statusItemReading(pids: [pid_t]) -> (leftmost: CGRect, unit: CGFloat?)? {
+        var items: [CGRect] = []
         for pid in pids {
             let application = AXUIElementCreateApplication(pid)
             AXUIElementSetMessagingTimeout(application, 0.3)
@@ -175,12 +174,12 @@ final class MenuBarSpace {
                   let extras else { continue }
             for item in statusItems(in: extras) {
                 guard let frame = frame(of: item) else { continue }
-                lefts.append(frame.minX)
+                items.append(frame)
             }
         }
-        guard let leftmost = lefts.min() else { return nil }
-        let sorted = lefts.sorted()
-        let unit = sorted.count >= 3 ? sorted[2] - sorted[0] : nil
+        let sorted = items.sorted { $0.minX < $1.minX }
+        guard let leftmost = sorted.first else { return nil }
+        let unit = sorted.count >= 3 ? sorted[2].minX - sorted[0].minX : nil
         return (leftmost, unit)
     }
 
@@ -200,8 +199,21 @@ final class MenuBarSpace {
         return (0 ..< CFArrayGetCount(array)).map { unsafeBitCast(CFArrayGetValueAtIndex(array, $0), to: AXUIElement.self) }
     }
 
-    /// The right edge of the front app's menus, or nil when they cannot be
-    /// read: no Accessibility, no menu bar, or the app did not answer.
+    /// The bounds of the display an Accessibility frame sits on, in the same
+    /// global, top left origin points. Both axes count: displays stacked one
+    /// above the other share much of their horizontal range.
+    private static func display(holding frame: CGRect) -> CGRect? {
+        guard let primary = NSScreen.screens.first else { return nil }
+        let center = CGPoint(x: frame.midX, y: frame.midY)
+        return NSScreen.screens
+            .map { CGRect(x: $0.frame.minX, y: primary.frame.maxY - $0.frame.maxY,
+                          width: $0.frame.width, height: $0.frame.height) }
+            .first { $0.contains(center) }
+    }
+
+    /// The right edge of the front app's menus, from the left edge of the
+    /// display that shows them, or nil when they cannot be read: no
+    /// Accessibility, no menu bar, or the app did not answer.
     private static func menuTitlesRightEdge(of app: NSRunningApplication) -> CGFloat? {
         let application = AXUIElementCreateApplication(app.processIdentifier)
         AXUIElementSetMessagingTimeout(application, 0.3)
@@ -214,7 +226,9 @@ final class MenuBarSpace {
         var right = CGFloat.zero
         for item in items {
             guard let frame = frame(of: item) else { continue }
-            right = max(right, frame.maxX)
+            // Frames are global, and the display need not start at zero.
+            guard let display = display(holding: frame) else { continue }
+            right = max(right, frame.maxX - display.minX)
         }
         return right > 0 ? right : nil
     }
