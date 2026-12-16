@@ -43,6 +43,7 @@ struct PeggedView: View {
         .onChange(of: item.flying) { was, now in if was && !now { land() } }
         .onChange(of: line.gust) { _, _ in breeze() }
         .onChange(of: copied) { _, isCopied in if isCopied { nudge(3) } }
+        .onChange(of: line.revealed) { _, on in if !on { settleOnceAway() } }
     }
 
     /// The photo fits inside the card area keeping its proportions, so the
@@ -139,7 +140,8 @@ struct PeggedView: View {
 
     private func arrive() {
         // A capture that flew in is already in place; the flight did the arriving.
-        if item.flying {
+        // Tucked away, nobody sees it arrive: no swing to keep redrawing.
+        if item.flying || !line.revealed {
             arrived = true
             return
         }
@@ -161,10 +163,27 @@ struct PeggedView: View {
     }
 
     private func nudge(_ degrees: Double) {
+        guard line.revealed else { return }
         withAnimation(.easeOut(duration: 0.3)) { swing = degrees }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            guard line.revealed else { return settle() }
             withAnimation(.interpolatingSpring(stiffness: 38, damping: 2.4)) { swing = 0 }
         }
+    }
+
+    /// The swing is a loose spring that takes seconds to come to rest. Once
+    /// the line has slid out of sight, it stops where it is instead of being
+    /// drawn frame by frame in a window nobody sees.
+    private func settleOnceAway() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            if !line.revealed { settle() }
+        }
+    }
+
+    private func settle() {
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) { swing = 0 }
     }
 }
 

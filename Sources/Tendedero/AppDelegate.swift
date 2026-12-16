@@ -488,11 +488,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
+    /// How often the pointer is checked. Smooth while the line is down or the
+    /// pointer is in the menu bar; slower while the line is tucked away and
+    /// the pointer is elsewhere, which is nearly all the time, so an idle
+    /// Mac is not woken thirty times a second.
+    private static let activeTick: TimeInterval = 1.0 / 30.0
+    private static let idleTick: TimeInterval = 1.0 / 10.0
+
     private func startMouseTracking() {
         guard mouseTimer == nil else { return }
-        let timer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
+        setTrackingInterval(Self.activeTick)
+    }
+
+    private func setTrackingInterval(_ interval: TimeInterval) {
+        if let mouseTimer, mouseTimer.timeInterval == interval { return }
+        mouseTimer?.invalidate()
+        let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
+        timer.tolerance = interval * 0.2
         RunLoop.main.add(timer, forMode: .common)
         mouseTimer = timer
     }
@@ -552,6 +566,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !inMenuBar { menuBarSuppressed = false }
 
         guard isRevealed else {
+            setTrackingInterval(inMenuBar ? Self.activeTick : Self.idleTick)
             holdPutBackKey(false)
             holdPhotoKeys(over: nil)
             line.closeGaps()
@@ -586,6 +601,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
 
+        setTrackingInterval(Self.activeTick)
         updateMousePassThrough(mouse)
 
         // The line's zone runs from its lowest point up to the top of the
